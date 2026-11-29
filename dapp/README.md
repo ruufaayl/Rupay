@@ -93,15 +93,15 @@ Open http://localhost:5174 and pick a demo account. To use MetaMask instead, cli
 
 | Step | Do | Shows |
 |---|---|---|
-| 1 | Sign in as **Chai Junction** → amount 2,450 → **Create on chain and show QR** | A payment request created by a transaction; the QR holds the pay link |
-| 2 | In another window, sign in as **Sara Ahmed** → open the pay link (or type the request number) → slide to pay | ERC-20 approval, then `pay`; "in block N, x/3 confirmations" |
+| 1 | Sign in as **Fast Cafe** → amount 2,450 → **Create on chain and show QR** | A payment request created by a transaction; the QR holds the pay link |
+| 2 | In another window, sign in as **Rufayl Waseem** → open the pay link (or type the request number) → slide to pay | ERC-20 approval, then `pay`; "in block N, x/3 confirmations" |
 | 3 | Back on the till | **PAID** from the `PaymentSettled` event, then "Confirmed on chain" |
 | 4 | Open the same pay link again | "This request can never be paid again" (pay once) |
-| 5 | Sara: **Send money** to Omar with a memo | `MoneySent` event in the history |
-| 6 | Sign in as **Compliance officer** → Console → freeze **Omar** with a reason; then try **Pause** | Freeze on chain; the pause is refused (Compliance doesn't hold the admin role) |
-| 7 | Omar tries to pay a new request | "This account is frozen by Compliance. No money was moved." |
+| 5 | Rufayl: **Send money** to Taha with a memo | `MoneySent` event in the history |
+| 6 | Sign in as **Compliance officer** → Console → freeze **Taha** with a reason; then try **Pause** | Freeze on chain; the pause is refused (Compliance doesn't hold the admin role) |
+| 7 | Taha tries to pay a new request | "This account is frozen by Compliance. No money was moved." |
 | 8 | **Admin** → Console | Totals, event ledger, reconciliation: all **MATCHED** |
-| 9 | Chai Junction → **Refund** the sale | `PaymentRefunded`; reconciliation still matched |
+| 9 | Fast Cafe → **Refund** the sale | `PaymentRefunded`; reconciliation still matched |
 
 ## 6. Tests and evidence
 

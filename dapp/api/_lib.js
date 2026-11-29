@@ -6,7 +6,7 @@ const TokenArtifact = require("../frontend/src/contracts/RupayToken.json");
 const RPC = process.env.SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com";
 // cacheTimeout -1: never reuse a cached answer (a cached transaction count would reuse a nonce right after a send).
 const provider = new ethers.JsonRpcProvider(RPC, Number(process.env.DAPP_CHAIN_ID || 11155111), { staticNetwork: true, cacheTimeout: -1 });
-const ROLES = [["admin", "ADMIN"], ["compliance", "COMPLIANCE"], ["treasury", "TREASURY"], ["chai", "MERCHANT"], ["shifa", "MERCHANT"], ["sara", "CUSTOMER"], ["omar", "CUSTOMER"]];
+const { PEOPLE } = require("../people");
 
 let walletsCache = null;
 function wallets() {
@@ -14,7 +14,7 @@ function wallets() {
   const phrase = (process.env.DEMO_MNEMONIC || "").trim();
   if (!phrase || !ethers.Mnemonic.isValidMnemonic(phrase)) return null;
   const mn = ethers.Mnemonic.fromPhrase(phrase);
-  walletsCache = Array.from({ length: 7 }, (_, i) => ethers.HDNodeWallet.fromMnemonic(mn, `m/44'/60'/0'/0/${i}`).connect(provider));
+  walletsCache = Array.from({ length: 20 }, (_, i) => ethers.HDNodeWallet.fromMnemonic(mn, `m/44'/60'/0'/0/${i}`).connect(provider));
   return walletsCache;
 }
 
@@ -49,7 +49,7 @@ async function getDeployment() {
   const RupayPayments = ethers.getCreateAddress({ from: deployer, nonce: 1 });
   const ready = (await provider.getCode(RupayPayments)) !== "0x";
   const d = { status: ready ? "ready" : "not-deployed", RupayToken, RupayPayments,
-    people: Object.fromEntries(ROLES.map(([key, role], i) => [key, { index: i, role, address: ws[i].address }])) };
+    people: Object.fromEntries(PEOPLE.map((p) => [p.key, { index: p.index, role: p.role, address: ws[p.index].address }])) };
   if (ready) deploymentCache = d;
   return d;
 }

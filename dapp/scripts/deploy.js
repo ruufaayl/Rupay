@@ -10,13 +10,15 @@ const RS = (rupees) => BigInt(Math.round(rupees * 100));
 
 async function main() {
   const signers = await ethers.getSigners();
-  const [admin, compliance, treasury, chai, shifa, sara, omar] = signers;
+  const { PEOPLE } = require("../people");
+  const [admin] = signers;
+  const at = (key) => signers[PEOPLE.find((p) => p.key === key).index];
   console.log(`Network ${network.name}; deployer ${admin.address}`);
 
   const token = await (await ethers.getContractFactory("RupayToken")).deploy(admin.address);
   await token.waitForDeployment();
   const pay = await (await ethers.getContractFactory("RupayPayments"))
-    .deploy(await token.getAddress(), admin.address, (treasury || admin).address, 50, RS(500_000));
+    .deploy(await token.getAddress(), admin.address, at("treasury").address, 50, RS(500_000));
   await pay.waitForDeployment();
   console.log("RupayToken   ", await token.getAddress());
   console.log("RupayPayments", await pay.getAddress());
@@ -24,20 +26,13 @@ async function main() {
   // Synthetic demo set-up (local chain only: these are Hardhat's well-known test accounts).
   const people = {};
   if (network.name === "localhost" || network.name === "hardhat") {
-    await (await pay.grantRole(await pay.COMPLIANCE_ROLE(), compliance.address)).wait();
-    await (await pay.registerMerchant(chai.address, "Chai Junction")).wait();
-    await (await pay.registerMerchant(shifa.address, "Shifa Pharmacy")).wait();
-    await (await token.mint(sara.address, RS(150_000))).wait();
-    await (await token.mint(omar.address, RS(20_000))).wait();
-    Object.assign(people, {
-      admin: { index: 0, name: "Admin (Rupay operations)", address: admin.address, role: "ADMIN" },
-      compliance: { index: 1, name: "Compliance officer", address: compliance.address, role: "COMPLIANCE" },
-      treasury: { index: 2, name: "Rupay treasury (fees)", address: treasury.address, role: "TREASURY" },
-      chai: { index: 3, name: "Chai Junction", address: chai.address, role: "MERCHANT" },
-      shifa: { index: 4, name: "Shifa Pharmacy", address: shifa.address, role: "MERCHANT" },
-      sara: { index: 5, name: "Sara Ahmed", address: sara.address, role: "CUSTOMER" },
-      omar: { index: 6, name: "Omar Farooq", address: omar.address, role: "CUSTOMER" },
-    });
+    await (await pay.grantRole(await pay.COMPLIANCE_ROLE(), at("compliance").address)).wait();
+    for (const p of PEOPLE) {
+      const address = signers[p.index].address;
+      if (p.role === "MERCHANT") await (await pay.registerMerchant(address, p.name)).wait();
+      if (p.tokens) await (await token.mint(address, RS(p.tokens))).wait();
+      people[p.key] = { index: p.index, name: p.name, address, role: p.role };
+    }
   }
 
   const out = path.join(__dirname, "..", "frontend", "src", "contracts");

@@ -4,7 +4,7 @@
 //    (deployer nonce 0 = RupayToken, nonce 1 = RupayPayments). If code is already there, nothing is redeployed.
 //  - Roles, shops, token balances and demo-account gas are topped up only when missing or low.
 // Environment (server-side only, never sent to the browser):
-//   DEMO_MNEMONIC     12 words of a NEW wallet used only for this demo (accounts 0-6). Required.
+//   DEMO_MNEMONIC     12 words of a NEW wallet used only for this demo (accounts listed in people.js). Required.
 //   SEPOLIA_RPC_URL   Sepolia HTTPS endpoint (Alchemy, Infura, ...). Optional: a public endpoint is used otherwise.
 // Without DEMO_MNEMONIC the app is built in "setup required" mode, so the site still deploys and explains what to do.
 const fs = require("fs");
@@ -15,14 +15,11 @@ const OUT = path.join(__dirname, "..", "frontend", "src", "contracts");
 const ART = path.join(__dirname, "..", "artifacts", "contracts");
 const RPC = process.env.SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com";
 const CHAIN_ID = Number(process.env.DAPP_CHAIN_ID || 11155111);   // override only for local rehearsals
-const GAS_MIN = ethers.parseEther("0.002");    // a demo account below this gets topped up
-const GAS_TOPUP = ethers.parseEther("0.005");
+const GAS_MIN = ethers.parseEther("0.0008");   // a demo account below this gets topped up (the relayer also tops up)
+const GAS_TOPUP = ethers.parseEther("0.002");
+const RESERVE = ethers.parseEther("0.004");     // the deployer keeps this much for the relayer's top-ups
 const RS = (rupees) => BigInt(Math.round(rupees * 100));
-const PEOPLE = [
-  ["admin", "Admin (Rupay operations)", "ADMIN"], ["compliance", "Compliance officer", "COMPLIANCE"],
-  ["treasury", "Rupay treasury (fees)", "TREASURY"], ["chai", "Chai Junction", "MERCHANT"],
-  ["shifa", "Shifa Pharmacy", "MERCHANT"], ["sara", "Sara Ahmed", "CUSTOMER"], ["omar", "Omar Farooq", "CUSTOMER"],
-];
+const { PEOPLE, RETIRED_INDEXES } = require("../people");
 
 const artifact = (name) => JSON.parse(fs.readFileSync(path.join(ART, `${name}.sol`, `${name}.json`), "utf8"));
 function write(deployment) {
@@ -48,9 +45,9 @@ async function main() {
   }
   const provider = new ethers.JsonRpcProvider(RPC, CHAIN_ID, { staticNetwork: true, cacheTimeout: -1 });
   const mn = ethers.Mnemonic.fromPhrase(phrase);
-  const wallets = PEOPLE.map((_, i) => ethers.HDNodeWallet.fromMnemonic(mn, `m/44'/60'/0'/0/${i}`).connect(provider));
-  const [deployer] = wallets;
-  const people = Object.fromEntries(PEOPLE.map(([key, name, role], i) => [key, { index: i, name, address: wallets[i].address, role }]));
+  const walletAt = (i) => ethers.HDNodeWallet.fromMnemonic(mn, `m/44'/60'/0'/0/${i}`).connect(provider);
+  const deployer = walletAt(0);
+  const people = Object.fromEntries(PEOPLE.map((p) => [p.key, { index: p.index, name: p.name, address: walletAt(p.index).address, role: p.role }]));
   const tokenAddr = ethers.getCreateAddress({ from: deployer.address, nonce: 0 });
   const payAddr = ethers.getCreateAddress({ from: deployer.address, nonce: 1 });
 
@@ -79,26 +76,48 @@ async function main() {
   }
   log(`RupayToken ${tokenAddr}, RupayPayments ${payAddr}`);
 
-  const token = new ethers.Contract(tokenAddr, artifact("RupayToken").abi, deployer);
-  const pay = new ethers.Contract(payAddr, artifact("RupayPayments").abi, deployer);
-  const send = async (label, txp) => { const tx = await txp; log(label, tx.hash); await tx.wait(); };
+  // Transactions are sent back to back (one nonce after another) and awaited together, so seeding takes about
+  // one block instead of one block per step.
+  const nm = new ethers.NonceManager(deployer);
+  const token = new ethers.Contract(tokenAddr, artifact("RupayToken").abi, nm);
+  const pay = new ethers.Contract(payAddr, artifact("RupayPayments").abi, nm);
+  const pending = [];
+  const send = async (label, txp) => { const tx = await txp; log(label, tx.hash); pending.push(tx); };
 
   // ---- seed (each step only if needed)
   const COMPLIANCE = await pay.COMPLIANCE_ROLE();
   if (!(await pay.hasRole(COMPLIANCE, people.compliance.address))) await send("grant compliance", pay.grantRole(COMPLIANCE, people.compliance.address));
-  for (const k of ["chai", "shifa"]) {
-    const m = await pay.merchants(people[k].address);
-    if (!m.active) await send(`register ${people[k].name}`, pay.registerMerchant(people[k].address, people[k].name));
+  for (const p of PEOPLE.filter((x) => x.role === "MERCHANT")) {
+    const m = await pay.merchants(people[p.key].address);
+    if (!m.active) await send(`register ${p.name}`, pay.registerMerchant(people[p.key].address, p.name));
   }
-  for (const [k, target] of [["sara", RS(150_000)], ["omar", RS(20_000)], ["chai", RS(20_000)], ["shifa", RS(20_000)]]) {
-    const bal = await token.balanceOf(people[k].address);
-    if (bal < target / 2n) await send(`mint ${people[k].name}`, token.mint(people[k].address, target - bal));
-  }
-  for (const k of ["compliance", "chai", "shifa", "sara", "omar"]) {
-    const eth = await provider.getBalance(people[k].address);
-    if (eth < GAS_MIN) await send(`gas for ${people[k].name}`, deployer.sendTransaction({ to: people[k].address, value: GAS_TOPUP }));
+  for (const p of PEOPLE.filter((x) => x.tokens)) {
+    const target = RS(p.tokens);
+    const bal = await token.balanceOf(people[p.key].address);
+    if (bal < target / 2n) await send(`mint ${p.name}`, token.mint(people[p.key].address, target - bal));
   }
   if (await pay.paused()) await send("unpause", pay.unpause());
+  let spare = (await provider.getBalance(deployer.address)) - RESERVE;
+  for (const p of PEOPLE.filter((x) => ["COMPLIANCE", "MERCHANT", "CUSTOMER"].includes(x.role))) {
+    const eth = await provider.getBalance(people[p.key].address);
+    if (eth >= GAS_MIN) continue;
+    if (spare < GAS_TOPUP) { log(`low on Sepolia ETH: ${p.name} gets gas from the relayer on first use`); continue; }
+    await send(`gas for ${p.name}`, nm.sendTransaction({ to: people[p.key].address, value: GAS_TOPUP }));
+    spare -= GAS_TOPUP;
+  }
+  // Return the test ETH left in the retired demo accounts to the deployer.
+  const fee = await provider.getFeeData();
+  const maxFee = (fee.maxFeePerGas ?? fee.gasPrice ?? 0n) * 2n;
+  for (const i of RETIRED_INDEXES) {
+    const w = walletAt(i);
+    const bal = await provider.getBalance(w.address);
+    const cost = 21000n * maxFee;
+    if (maxFee > 0n && bal > cost + ethers.parseEther("0.0002")) {
+      await send(`return ETH from retired account ${i}`, w.sendTransaction({ to: deployer.address, value: bal - cost, gasLimit: 21000n,
+        maxFeePerGas: maxFee, maxPriorityFeePerGas: fee.maxPriorityFeePerGas ?? maxFee }));
+    }
+  }
+  await Promise.all(pending.map((tx) => tx.wait()));
 
   write({
     network: "sepolia", chainId: CHAIN_ID, status: "ready", deployedAt: new Date().toISOString(),

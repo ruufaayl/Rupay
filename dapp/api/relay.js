@@ -14,8 +14,8 @@ const ALLOWED = {
   COMPLIANCE: [P("setFrozen"), P("pause")],          // pause is refused by the contract: Compliance is not admin (a demo point)
   ADMIN: [P("pause"), P("unpause"), P("setFrozen")],
 };
-const GAS_MIN = ethers.parseEther("0.0015");
-const GAS_TOPUP = ethers.parseEther("0.004");
+const GAS_MIN = ethers.parseEther("0.0008");
+const GAS_TOPUP = ethers.parseEther("0.002");
 
 async function topUp(ws, who) {
   const bal = await provider.getBalance(who.address);

@@ -1,12 +1,13 @@
 // Customer wallet: balance, faucet, pay a shop's request, send money, and history, all read from the chain.
-import { ArrowDownLeft, ArrowUpRight, Droplets, RotateCcw, Send, Store } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, Droplets, RotateCcw, ScanLine, Send, Store } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Shell } from "../components/Shell";
+import { QrScanner } from "../components/QrScanner";
 import { SlideToPay } from "../components/SlideToPay";
 import { TxProgress, type TxState } from "../components/TxProgress";
 import { Alert, Button, Card, EmptyState, Input, KV, Select, Skeleton } from "../ds/ui";
-import { PEOPLE, allEvents, ensureAllowance, explain, fmt, getRequest, nameOf, openRequests, paymentsAt, short, toUnits, tokenAt,
+import { LOCAL, PEOPLE, allEvents, ensureAllowance, explain, fmt, getRequest, nameOf, openRequests, paymentsAt, short, toUnits, tokenAt,
   type PaymentRequest } from "../lib/chain";
 import { useChain, useSession } from "../lib/session";
 
@@ -18,6 +19,8 @@ export default function WalletPage() {
   const bal = useChain(async () => (me ? (await tokenAt().balanceOf(me)) as bigint : 0n), [me]);
   const [faucetTx, setFaucetTx] = useState<TxState | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const scanned = useCallback((id: string) => { setScanning(false); setParams({ pay: id }); window.scrollTo({ top: 0, behavior: "smooth" }); }, [setParams]);
 
   const claim = async () => {
     setErr(null);
@@ -27,20 +30,24 @@ export default function WalletPage() {
 
   return (
     <Shell>
+      {scanning && <QrScanner onResult={scanned} onClose={() => setScanning(false)} />}
       <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
         <div className="space-y-4">
-          <Card className="bg-night p-5 text-night-fg">
-            <p className="text-caption opacity-80">Test rupees (tPKR) on chain</p>
-            <p className="mt-1 font-display text-amount-xl num">{bal.data === undefined ? "…" : fmt(bal.data)}</p>
-            <p className="mt-2 text-caption opacity-70">A worthless test token on a local chain. No real money.</p>
-            <Button className="mt-4" variant="secondary" icon={<Droplets className="h-4 w-4" />} onClick={claim}>Get test tokens</Button>
+          <Card className="!border-night !bg-night p-5 text-night-fg">
+            <p className="text-caption text-night-fg">Test rupees (tPKR) on chain</p>
+            <p className="mt-1 font-display text-amount-xl num text-night-fg">{bal.data === undefined ? "…" : fmt(bal.data)}</p>
+            <p className="mt-2 text-caption text-night-fg">A worthless test token on {LOCAL ? "a local chain" : "the Sepolia test network"}. No real money.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button icon={<ScanLine className="h-4 w-4" />} onClick={() => setScanning(true)}>Scan QR to pay</Button>
+              <Button variant="secondary" icon={<Droplets className="h-4 w-4" />} onClick={claim}>Get test tokens</Button>
+            </div>
           </Card>
           {faucetTx && <TxProgress tx={faucetTx} />}
           {err && <Alert tone="danger">{err}</Alert>}
           <SendMoney />
         </div>
         <div className="space-y-4">
-          {payId ? <PayRequest id={BigInt(payId)} onDone={() => setParams({})} /> : <OpenRequests onPick={(id) => setParams({ pay: String(id) })} />}
+          {payId ? <PayRequest id={BigInt(payId)} onDone={() => setParams({})} /> : <OpenRequests onPick={(id) => setParams({ pay: String(id) })} onScan={() => setScanning(true)} />}
           <History me={me} />
         </div>
       </div>
@@ -48,13 +55,14 @@ export default function WalletPage() {
   );
 }
 
-function OpenRequests({ onPick }: { onPick: (id: bigint) => void }) {
+function OpenRequests({ onPick, onScan }: { onPick: (id: bigint) => void; onScan: () => void }) {
   const open = useChain(openRequests, []);
   const [id, setId] = useState("");
   return (
     <Card className="p-5">
       <h2 className="font-display text-title-2 text-fg">Pay a shop</h2>
-      <p className="mt-1 text-body-sm text-fg-2">Scan the till's QR (it opens this page with the request), type the request number, or pick an open request.</p>
+      <p className="mt-1 text-body-sm text-fg-2">Scan the till's QR, type the request number, or pick an open request.</p>
+      <Button className="mt-4" size="lg" block icon={<ScanLine className="h-5 w-5" />} onClick={onScan}>Scan QR</Button>
       <div className="mt-4 flex gap-2">
         <div className="flex-1"><Input label="Request number" inputMode="numeric" value={id} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} /></div>
         <Button className="self-end" disabled={!id} onClick={() => onPick(BigInt(id))}>Open</Button>

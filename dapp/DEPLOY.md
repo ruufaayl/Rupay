@@ -6,7 +6,7 @@ The live site runs the contracts on **Sepolia**, Ethereum's public test network,
 
 | Variable | Required? | What it is | Where it comes from |
 |---|---|---|---|
-| `DEMO_MNEMONIC` | **Yes** | The 12-word recovery phrase of a **new wallet made only for this demo**. Its first 7 accounts become: admin, compliance, treasury, Chai Junction, Shifa Pharmacy, Sara, Omar. The server uses it to deploy the contracts and to sign for the demo accounts. | You create it (step 1) |
+| `DEMO_MNEMONIC` | **Yes** | The 12-word recovery phrase of a **new wallet made only for this demo**. Its accounts become admin, compliance, treasury, five customers (Rufayl, Taha, Kanz, Harris, Mudaser, Rs 50,000,000 each) and eight shop tills (listed in people.js). The server uses it to deploy the contracts and to sign for the demo accounts. | You create it (step 1) |
 | `SEPOLIA_RPC_URL` | Recommended | An HTTPS address for talking to Sepolia, from a provider account. Without it a free public endpoint is used, which can be slow or rate-limited. | Alchemy or Infura, free (step 3) |
 
 Plus **about 0.05–0.1 Sepolia test ETH** sent to the new wallet's first account (step 2). Test ETH is free and has no value.

@@ -112,17 +112,23 @@ async function main() {
     await send(`gas for ${p.name}`, () => deployer.sendTransaction({ to: people[p.key].address, value: GAS_TOPUP }));
     spare -= GAS_TOPUP;
   }
-  // Return the test ETH left in the retired demo accounts to the deployer.
+  // Best effort: return the test ETH left in the retired demo accounts to the deployer. Never blocks the build
+  // (a deployer upgraded to a MetaMask smart account needs more than 21,000 gas to receive ETH, for example).
   const fee = await provider.getFeeData();
   const maxFee = (fee.maxFeePerGas ?? fee.gasPrice ?? 0n) * 2n;
   for (const i of RETIRED_INDEXES) {
-    const w = walletAt(i);
-    const bal = await provider.getBalance(w.address);
-    const cost = 21000n * maxFee;
-    if (maxFee > 0n && bal > cost + ethers.parseEther("0.0002")) {
-      await send(`return ETH from retired account ${i}`, () => w.sendTransaction({ to: deployer.address, value: bal - cost, gasLimit: 21000n,
-        maxFeePerGas: maxFee, maxPriorityFeePerGas: fee.maxPriorityFeePerGas ?? maxFee }));
-    }
+    try {
+      const w = walletAt(i);
+      const bal = await provider.getBalance(w.address);
+      if (maxFee === 0n || bal < ethers.parseEther("0.001")) continue;
+      const gasLimit = ((await provider.estimateGas({ from: w.address, to: deployer.address, value: 1n })) * 13n) / 10n;
+      const cost = gasLimit * maxFee;
+      if (bal <= cost) continue;
+      const tx = await w.sendTransaction({ to: deployer.address, value: bal - cost, gasLimit, maxFeePerGas: maxFee,
+        maxPriorityFeePerGas: fee.maxPriorityFeePerGas ?? maxFee });
+      log(`return ETH from retired account ${i}`, tx.hash);
+      await tx.wait();
+    } catch (e) { log(`skipped returning ETH from retired account ${i}: ${e.shortMessage || e.message}`); }
   }
 
   write({

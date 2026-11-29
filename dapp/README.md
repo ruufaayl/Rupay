@@ -4,7 +4,9 @@ A FinTech DApp built with **Hardhat**, **Solidity smart contracts** and **React*
 
 It is the blockchain version of the Rupay Enterprise Information System (the rest of this repository; see `../BLOCKCHAIN_PROJECT_HANDOFF.md`). In the EIS a PostgreSQL ledger is the system of record; **here the smart contracts are the system of record**, and every screen reads its data from the chain.
 
-> **Test only.** `tPKR` is a worthless test token on a local chain. It is not money, cannot be bought or redeemed, and no real funds are involved. The demo accounts use Hardhat's **public test keys**: never send real funds to them.
+> **Academic project.** Built for the blockchain project of CS3017 (Fall 2026) by Rufayl Waseem, Taha Ali, Harris Safi, Kanz ur Rehman, Mudaser Waleed and Ateeq Riaz. Not affiliated with any bank, payment provider or shop named in the demo data.
+>
+> **Test only.** `tPKR` is a worthless test token on a local chain or the Sepolia test network. It is not money, cannot be bought or redeemed, and no real funds are involved. The demo accounts use Hardhat's **public test keys**: never send real funds to them.
 
 ---
 

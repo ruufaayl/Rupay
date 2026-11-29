@@ -9,7 +9,10 @@ import deployment from "../contracts/deployment.json";
 import PaymentsArtifact from "../contracts/RupayPayments.json";
 import TokenArtifact from "../contracts/RupayToken.json";
 
-const dep = deployment as typeof deployment & { status?: string; explorer?: string; deployer?: string };
+// Typed explicitly: the JSON's shape differs by mode (local, Sepolia ready, or a setup page without addresses).
+interface Deployment { network: string; chainId: number; status?: string; explorer?: string; deployer?: string;
+  RupayToken?: string; RupayPayments?: string; block?: number; people: Record<string, unknown> }
+const dep = deployment as unknown as Deployment;
 /** Local Hardhat chain (laptop) or a public test network (Sepolia, used by the Vercel deployment). */
 export const LOCAL = dep.network === "localhost" || dep.network === "hardhat";
 /** "ready" when the contracts are deployed; otherwise "setup-required", "invalid-mnemonic" or "needs-funds". */
@@ -18,14 +21,14 @@ export const READY = STATUS_ON_SERVER === "ready";
 export const DEPLOYER = dep.deployer;
 export const EXPLORER = dep.explorer;
 export const RPC_URL: string = LOCAL ? ((import.meta.env.VITE_RPC_URL as string) || `http://${location.hostname}:8545`) : `${location.origin}/api/rpc`;
-export const CHAIN_ID = deployment.chainId;
+export const CHAIN_ID = dep.chainId;
 export const NETWORK_NAME = LOCAL ? "Hardhat local" : "Sepolia testnet";
 export const CONFIRMATIONS_FOR_FINAL = 3;          // shown as "confirmed" after 3 blocks (like the EIS sandbox)
 const TEST_MNEMONIC = "test test test test test test test test test test test junk"; // Hardhat's public test accounts
 
 export type Role = "ADMIN" | "COMPLIANCE" | "TREASURY" | "MERCHANT" | "CUSTOMER";
 export interface Person { key: string; index: number; name: string; address: string; role: Role }
-export const PEOPLE: Person[] = Object.entries(deployment.people as Record<string, Omit<Person, "key">>)
+export const PEOPLE: Person[] = Object.entries(dep.people as Record<string, Omit<Person, "key">>)
   .map(([key, p]) => ({ key, ...p }));
 export const nameOf = (addr?: string | null) =>
   addr ? PEOPLE.find((p) => p.address.toLowerCase() === addr.toLowerCase())?.name ?? short(addr) : "";
@@ -38,7 +41,7 @@ export function tokenAt(runner: ContractRunner = readProvider) { return new Cont
 export function paymentsAt(runner: ContractRunner = readProvider) { return new Contract(dep.RupayPayments ?? "", PaymentsArtifact.abi, runner); }
 export const PAYMENTS_ADDRESS = dep.RupayPayments ?? "";
 export const txLink = (hash: string) => (EXPLORER ? `${EXPLORER}/tx/${hash}` : null);
-export const FROM_BLOCK: number = (dep as any).block ?? 0;
+export const FROM_BLOCK: number = dep.block ?? 0;
 
 // tPKR has 2 decimals, like rupees and paisa.
 export const toUnits = (rupees: string | number) => parseUnits(String(rupees || 0), 2);

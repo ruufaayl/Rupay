@@ -20,6 +20,8 @@ It is the blockchain version of the Rupay Enterprise Information System (the res
 | Compliance | Freeze or unfreeze an address, with a reason | `setFrozen(account, frozen, reason)` |
 | Admin | Register shops, set fee and limit, pause and resume | `registerMerchant`, `setFee`, `setMaxPaymentAmount`, `pause`, `unpause` |
 
+**Live demo:** deployed on Vercel against the Sepolia test network. To set it up (one secret, about 0.05 Sepolia ETH) see [DEPLOY.md](DEPLOY.md).
+
 ## 2. Architecture
 
 ```

@@ -3,14 +3,23 @@
 //    with no browser extension. Only ever used against the local chain (chain id 31337).
 //  - MetaMask: any injected wallet, switched to the local chain.
 // The contracts are the system of record: every screen reads state and history from the chain itself.
-import { BrowserProvider, Contract, HDNodeWallet, JsonRpcProvider, Mnemonic, NonceManager, formatUnits, parseUnits,
-  type ContractRunner, type EventLog, type Signer } from "ethers";
+import { AbstractSigner, BrowserProvider, Contract, HDNodeWallet, JsonRpcProvider, Mnemonic, NonceManager, formatUnits, parseUnits,
+  type ContractRunner, type EventLog, type Provider, type Signer, type TransactionRequest, type TransactionResponse } from "ethers";
 import deployment from "../contracts/deployment.json";
 import PaymentsArtifact from "../contracts/RupayPayments.json";
 import TokenArtifact from "../contracts/RupayToken.json";
 
-export const RPC_URL: string = (import.meta.env.VITE_RPC_URL as string) || `http://${location.hostname}:8545`;
+const dep = deployment as typeof deployment & { status?: string; explorer?: string; deployer?: string };
+/** Local Hardhat chain (laptop) or a public test network (Sepolia, used by the Vercel deployment). */
+export const LOCAL = dep.network === "localhost" || dep.network === "hardhat";
+/** "ready" when the contracts are deployed; otherwise "setup-required", "invalid-mnemonic" or "needs-funds". */
+export const STATUS_ON_SERVER: string = LOCAL ? "ready" : dep.status ?? "setup-required";
+export const READY = STATUS_ON_SERVER === "ready";
+export const DEPLOYER = dep.deployer;
+export const EXPLORER = dep.explorer;
+export const RPC_URL: string = LOCAL ? ((import.meta.env.VITE_RPC_URL as string) || `http://${location.hostname}:8545`) : `${location.origin}/api/rpc`;
 export const CHAIN_ID = deployment.chainId;
+export const NETWORK_NAME = LOCAL ? "Hardhat local" : "Sepolia testnet";
 export const CONFIRMATIONS_FOR_FINAL = 3;          // shown as "confirmed" after 3 blocks (like the EIS sandbox)
 const TEST_MNEMONIC = "test test test test test test test test test test test junk"; // Hardhat's public test accounts
 
@@ -22,21 +31,54 @@ export const nameOf = (addr?: string | null) =>
   addr ? PEOPLE.find((p) => p.address.toLowerCase() === addr.toLowerCase())?.name ?? short(addr) : "";
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-export const readProvider = new JsonRpcProvider(RPC_URL, CHAIN_ID, { staticNetwork: true });
-readProvider.pollingInterval = 1000;
+export const readProvider = new JsonRpcProvider(RPC_URL, CHAIN_ID, { staticNetwork: true, batchMaxCount: 10 });
+readProvider.pollingInterval = LOCAL ? 1000 : 4000;
 
-export function tokenAt(runner: ContractRunner = readProvider) { return new Contract(deployment.RupayToken, TokenArtifact.abi, runner); }
-export function paymentsAt(runner: ContractRunner = readProvider) { return new Contract(deployment.RupayPayments, PaymentsArtifact.abi, runner); }
-export const PAYMENTS_ADDRESS = deployment.RupayPayments;
-export const FROM_BLOCK = deployment.block ?? 0;
+export function tokenAt(runner: ContractRunner = readProvider) { return new Contract(dep.RupayToken ?? "", TokenArtifact.abi, runner); }
+export function paymentsAt(runner: ContractRunner = readProvider) { return new Contract(dep.RupayPayments ?? "", PaymentsArtifact.abi, runner); }
+export const PAYMENTS_ADDRESS = dep.RupayPayments ?? "";
+export const txLink = (hash: string) => (EXPLORER ? `${EXPLORER}/tx/${hash}` : null);
+export const FROM_BLOCK: number = (dep as any).block ?? 0;
 
 // tPKR has 2 decimals, like rupees and paisa.
 export const toUnits = (rupees: string | number) => parseUnits(String(rupees || 0), 2);
 export const fmt = (units: bigint | number) =>
   `Rs ${Number(formatUnits(units, 2)).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 
+/** On Sepolia the demo accounts are signed for by the server (/api/relay), so visitors need no wallet or test ETH.
+ *  It behaves like any ethers signer, so the pages are the same on the laptop and on the live site. */
+class RelaySigner extends AbstractSigner {
+  constructor(private persona: string, private addr: string, provider: Provider) { super(provider); }
+  async getAddress() { return this.addr; }
+  connect(provider: Provider | null) { return new RelaySigner(this.persona, this.addr, provider ?? readProvider); }
+  async signTransaction(): Promise<string> { throw new Error("Demo accounts are signed for by the Rupay relayer."); }
+  async signMessage(): Promise<string> { throw new Error("Not available for demo accounts."); }
+  async signTypedData(): Promise<string> { throw new Error("Not available for demo accounts."); }
+  async sendTransaction(tx: TransactionRequest): Promise<TransactionResponse> {
+    const to = typeof tx.to === "string" ? tx.to : await (tx.to as any)?.getAddress?.();
+    const r = await fetch("/api/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ persona: this.persona, to, data: tx.data }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(body?.error?.message || "The relayer refused this transaction."), { data: body?.error?.data, shortMessage: body?.error?.message });
+    for (let i = 0; i < 40; i++) {                       // the node may take a moment to see the new transaction
+      const t = await readProvider.getTransaction(body.hash);
+      if (t) return t;
+      await new Promise((res) => setTimeout(res, 750));
+    }
+    throw new Error(`Sent (${body.hash}) but not visible yet. Check the explorer.`);
+  }
+}
+export async function resetDemo() {
+  const r = await fetch("/api/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ persona: "admin", action: "reset-demo" }) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.error?.message || "Reset failed");
+}
+
 const signerCache = new Map<number, Signer>();
 export function demoSigner(index: number): Signer {
+  if (!LOCAL) {
+    const p = PEOPLE.find((x) => x.index === index)!;
+    if (!signerCache.has(index)) signerCache.set(index, new RelaySigner(p.key, p.address, readProvider));
+    return signerCache.get(index)!;
+  }
   if (!signerCache.has(index)) {
     const w = HDNodeWallet.fromMnemonic(Mnemonic.fromPhrase(TEST_MNEMONIC), `m/44'/60'/0'/0/${index}`).connect(readProvider);
     signerCache.set(index, new NonceManager(w));
@@ -49,7 +91,10 @@ export async function metaMaskSigner(): Promise<Signer> {
   if (!eth) throw new Error("No browser wallet found. Install MetaMask, or use a demo account.");
   const hex = "0x" + CHAIN_ID.toString(16);
   try { await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] }); }
-  catch { await eth.request({ method: "wallet_addEthereumChain", params: [{ chainId: hex, chainName: "Rupay local (Hardhat)", rpcUrls: [RPC_URL], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 } }] }); }
+  catch (e) {
+    if (!LOCAL) throw new Error("Switch your wallet to the Sepolia test network, then try again.");
+    await eth.request({ method: "wallet_addEthereumChain", params: [{ chainId: hex, chainName: "Rupay local (Hardhat)", rpcUrls: [RPC_URL], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 } }] });
+  }
   const provider = new BrowserProvider(eth);
   await provider.send("eth_requestAccounts", []);
   return provider.getSigner();
@@ -71,13 +116,31 @@ export async function getRequest(id: bigint): Promise<PaymentRequest | null> {
 }
 
 export interface LedgerEvent { name: string; block: number; tx: string; logIndex: number; args: Record<string, any> }
-export async function allEvents(): Promise<LedgerEvent[]> {
+// Event history is read once and then only the new blocks, in chunks (public RPC providers cap the block range of
+// a single log query; the chunk shrinks automatically if a provider refuses it).
+let eventCache: LedgerEvent[] = [];
+let scannedTo = FROM_BLOCK - 1;
+let chunk = LOCAL ? 100_000 : 2_000;
+let scanning: Promise<LedgerEvent[]> | null = null;
+async function scan(): Promise<LedgerEvent[]> {
   const pay = paymentsAt();
-  const logs = (await pay.queryFilter("*", FROM_BLOCK)) as EventLog[];
-  return logs.filter((l) => l.fragment).map((l) => ({
-    name: l.fragment.name, block: l.blockNumber, tx: l.transactionHash, logIndex: l.index,
-    args: Object.fromEntries(l.fragment.inputs.map((inp, i) => [inp.name, l.args[i]])),
-  })).sort((a, b) => b.block - a.block || b.logIndex - a.logIndex);
+  const head = await readProvider.getBlockNumber();
+  while (scannedTo < head) {
+    const from = scannedTo + 1, to = Math.min(head, from + chunk - 1);
+    let logs: EventLog[];
+    try { logs = (await pay.queryFilter("*", from, to)) as EventLog[]; }
+    catch (e) { if (chunk > 10) { chunk = Math.max(10, Math.floor(chunk / 4)); continue; } throw e; }
+    eventCache = eventCache.concat(logs.filter((l) => l.fragment).map((l) => ({
+      name: l.fragment.name, block: l.blockNumber, tx: l.transactionHash, logIndex: l.index,
+      args: Object.fromEntries(l.fragment.inputs.map((inp, i) => [inp.name, l.args[i]])),
+    })));
+    scannedTo = to;
+  }
+  return [...eventCache].sort((a, b) => b.block - a.block || b.logIndex - a.logIndex);
+}
+export async function allEvents(): Promise<LedgerEvent[]> {
+  if (!scanning) scanning = scan().finally(() => { scanning = null; });
+  return scanning;
 }
 
 export async function openRequests(): Promise<PaymentRequest[]> {

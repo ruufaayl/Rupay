@@ -4,7 +4,7 @@ import { CheckCircle2, Pause, Play, ShieldAlert, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Shell } from "../components/Shell";
 import { Alert, Badge, Button, Card, Input, Metric, Select } from "../ds/ui";
-import { PEOPLE, PAYMENTS_ADDRESS, allEvents, explain, fmt, getRequest, nameOf, paymentsAt, short, tokenAt, type LedgerEvent } from "../lib/chain";
+import { LOCAL, PEOPLE, PAYMENTS_ADDRESS, allEvents, explain, fmt, getRequest, nameOf, paymentsAt, resetDemo, short, tokenAt, type LedgerEvent } from "../lib/chain";
 import { useChain, useSession } from "../lib/session";
 
 const LABEL: Record<string, string> = {
@@ -93,6 +93,13 @@ function Controls({ role, paused, frozen }: { role?: string; paused: boolean; fr
         </div>
       </Card>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      {!LOCAL && (
+        <Card className="p-5">
+          <h2 className="font-display text-title-3 text-fg">Shared demo</h2>
+          <p className="mt-1 text-body-sm text-fg-2">Everyone with the link uses the same demo accounts. If someone left an account frozen or payments paused, put the demo back to normal.</p>
+          <Button className="mt-3" block variant="secondary" loading={busy === "reset"} onClick={async () => { setBusy("reset"); setMsg(null); try { await resetDemo(); setMsg({ tone: "success", text: "Demo reset: accounts unfrozen, payments running." }); } catch (e: any) { setMsg({ tone: "danger", text: e?.message || "Reset failed" }); } finally { setBusy(null); } }}>Reset demo state</Button>
+        </Card>
+      )}
       <Card className="p-5 text-body-sm text-fg-2">
         <h2 className="font-display text-title-3 text-fg">Who can do what</h2>
         <ul className="mt-2 space-y-1">

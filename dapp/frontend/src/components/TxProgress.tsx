@@ -1,6 +1,6 @@
 // Shows a transaction as it moves from "sent" to "in a block" to "confirmed" (3 blocks deep).
 import { CheckCircle2, Clock3, Link2 } from "lucide-react";
-import { CONFIRMATIONS_FOR_FINAL, short } from "../lib/chain";
+import { CONFIRMATIONS_FOR_FINAL, short, txLink } from "../lib/chain";
 import { useBlock } from "../lib/session";
 
 export interface TxState { hash: string; block?: number; label: string }
@@ -18,7 +18,8 @@ export function TxProgress({ tx }: { tx: TxState }) {
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
         <div className="h-full rounded-full bg-success transition-all" style={{ width: `${Math.min(100, (conf / CONFIRMATIONS_FOR_FINAL) * 100)}%` }} />
       </div>
-      <p className="mt-2 flex items-center gap-1.5 text-caption text-fg-2"><Link2 className="h-3.5 w-3.5" aria-hidden />Transaction <span className="ref">{short(tx.hash)}</span></p>
+      <p className="mt-2 flex items-center gap-1.5 text-caption text-fg-2"><Link2 className="h-3.5 w-3.5" aria-hidden />Transaction{" "}
+        {txLink(tx.hash) ? <a className="ref underline" href={txLink(tx.hash)!} target="_blank" rel="noreferrer">{short(tx.hash)} on Etherscan</a> : <span className="ref">{short(tx.hash)}</span>}</p>
     </div>
   );
 }

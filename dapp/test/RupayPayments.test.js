@@ -52,6 +52,7 @@ describe("RupayPayments", () => {
     const r = await pay.getPaymentRequest(id);
     expect(r.status).to.equal(2n); // Paid
     expect(r.payer).to.equal(sara.address);
+    expect(await pay.deployBlock()).to.be.greaterThan(0n);
   });
 
   it("D4 a request can be paid only once (no double charge)", async () => {

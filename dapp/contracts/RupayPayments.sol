@@ -43,6 +43,8 @@ contract RupayPayments is AccessControl, Pausable, ReentrancyGuard {
     }
 
     IERC20 public immutable token;
+    /// @notice Block the contract was deployed in: screens start reading its event history from here.
+    uint256 public immutable deployBlock;
     address public treasury;
     uint16 public feeBps;
     /// @notice Largest single payment or transfer (a simple limit, like a wallet tier limit).
@@ -79,6 +81,7 @@ contract RupayPayments is AccessControl, Pausable, ReentrancyGuard {
         if (address(token_) == address(0) || admin == address(0) || treasury_ == address(0)) revert ZeroAddress();
         if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh(feeBps_);
         token = token_;
+        deployBlock = block.number;
         treasury = treasury_;
         feeBps = feeBps_;
         maxPaymentAmount = maxPaymentAmount_;

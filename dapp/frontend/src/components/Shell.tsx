@@ -2,7 +2,7 @@ import { Gauge, LogOut, Store, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, Navigate, useLocation } from "react-router-dom";
 import { cx, Dot, IconButton, Logo, Spinner } from "../ds/ui";
-import { CHAIN_ID, short } from "../lib/chain";
+import { NETWORK_NAME, short } from "../lib/chain";
 import { useBlock, useSession } from "../lib/session";
 
 export function Shell({ children, wide }: { children: ReactNode; wide?: boolean }) {
@@ -31,7 +31,7 @@ export function Shell({ children, wide }: { children: ReactNode; wide?: boolean 
             ))}
           </nav>
           <span className="ml-auto hidden items-center gap-2 rounded-full border border-line px-3 py-1 text-caption text-fg-2 sm:flex">
-            <Dot tone="success" pulse />Hardhat {CHAIN_ID} · block <span className="num font-semibold text-fg">{block}</span>
+            <Dot tone="success" pulse />{NETWORK_NAME} · block <span className="num font-semibold text-fg">{block}</span>
           </span>
           <span className="text-right text-caption leading-tight"><span className="block font-semibold text-fg">{session.person?.name ?? "MetaMask"}</span><span className="ref text-fg-muted">{short(session.address)}</span></span>
           <IconButton label="Sign out" onClick={signOut}><LogOut className="h-4 w-4" /></IconButton>

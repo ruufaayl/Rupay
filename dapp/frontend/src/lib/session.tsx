@@ -1,7 +1,7 @@
 // Who is signed in: a demo account (local test chain) or a MetaMask account. Also a live block clock.
 import type { Signer } from "ethers";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { PEOPLE, demoSigner, metaMaskSigner, readProvider, type Person } from "./chain";
+import { LOCAL, PEOPLE, demoSigner, metaMaskSigner, readProvider, type Person } from "./chain";
 
 interface Session { signer: Signer; address: string; person: Person | null; mode: "demo" | "metamask" }
 interface Ctx { session: Session | null; ready: boolean; signInDemo: (key: string) => Promise<void>; signInMetaMask: () => Promise<void>; signOut: () => void }
@@ -45,7 +45,7 @@ function startClock() {
     catch { /* chain not reachable yet: try again */ }
   };
   tick();
-  clock = window.setInterval(tick, 1000);
+  clock = window.setInterval(tick, LOCAL ? 1000 : 4000);   // Sepolia makes a block about every 12 s
 }
 
 /** The latest block number; re-renders on every new block, so screens refresh from the chain. */

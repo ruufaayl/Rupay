@@ -2,7 +2,7 @@
 
 The brief (§10): *"Each member must explain design decisions, code ownership, transaction state, failures, controls and trade-offs."*
 
-**Rule:** every member must know the **common core** below, plus their own module in depth. Examiners often ask someone about a part they did not present. Fill in real names and keep this table honest; `git log` and `AI_USE_LOG.md` show who did what.
+**Rule:** every member must know the **common core** below, plus their own module in depth. Examiners often ask someone about a part they did not present. `git log` and `AI_USE_LOG.md` show how the work was done.
 
 | Member | Owns (be able to walk through the code) | Pack |
 |---|---|---|

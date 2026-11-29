@@ -80,7 +80,7 @@ Run on 2026-11-21 against PostgreSQL 16 and the real face models (YuNet/SFace), 
 ## Not covered / outstanding
 
 - **Frontend component unit tests** were not added. Behaviour is covered end to end by the acceptance run instead.
-- The **demo rehearsal** (`demo_rehearsal.cjs`) and `docs/demo/demo-script.md` are rewritten for 2.0. The rehearsal passes 8/8 scenes on a fresh database (`evidence/demo/rehearsal-*.md`); the 1.x run is archived in `evidence/demo/v1/`. The **Theme 1 browser run** (`kyc_e2e.cjs`) is rewritten for 2.0 and passes **12/12** with the real face models (`evidence/kyc/e2e-run.txt`); the 1.x run is archived in `evidence/kyc/v1/`.
+- The **demo rehearsal** (`demo_rehearsal.cjs`) and `docs/demo/demo-script.md` are rewritten for 2.0. The rehearsal passes 9/9 scenes on a fresh database (`evidence/demo/rehearsal-2026-11-25.md`). The **Theme 1 browser run** (`kyc_e2e.cjs`) is rewritten for 2.0 and passes **12/12** with the real face models (`evidence/kyc/e2e-run.txt`); the 1.x run is archived in `evidence/kyc/v1/`.
 - No screen-reader user testing (see `ACCESSIBILITY_REVIEW.md`).
 - The payment load test was re-run on 2026-11-22 after ADR-015 to 017: 14.1 payments/s and p95 899 ms at 10 concurrent (16.0/s and 792 ms before), both SLOs still met (`evidence/performance/load-test-2026-11-22.md`).
 - No load test of the new read endpoints. They are paginated and indexed on existing columns, but have not been measured under load.

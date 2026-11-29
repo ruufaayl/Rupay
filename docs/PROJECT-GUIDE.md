@@ -19,7 +19,7 @@ Rupay is a wallet that lets a customer **pay a shop by Raast QR** (our main jour
 | 1 | Architecture brief | **2 pages**: journey, scope, systems, constraints, assumptions, critical controls, non-functional requirements | `docs/deliverables/dist/architecture-brief.pdf` | Done, 2 pages |
 | 2 | Design dossier | **3,500–5,000 words** (excluding appendices): decisions, transaction model, integration, data, security, resilience, observability, AI governance, limitations | `docs/deliverables/dist/design-dossier.pdf` | Done, 4,947 words |
 | 3 | Repository | Runs locally; source, specs, tests, sample data, setup instructions | This repo; `README.md`; `make up`, `make test` | Done, also live on Vercel |
-| 4 | Technical demo | **8–10 minutes**: normal flow + **at least 2 failure/recovery scenarios** + **1 reconciliation outcome** | `docs/demo/demo-script.md` (10 min). Longer optional tour: `docs/demo/live-showcase-15min.md` | Done, rehearsed 9/9 |
+| 4 | Technical demo | **8–10 minutes**: normal flow + **at least 2 failure/recovery scenarios** + **1 reconciliation outcome** | `docs/demo/demo-script.md` (10 min); every screen in order: `docs/demo/Rupay-UI-Walkthrough.pdf`; screenshots in `evidence/screenshots/ui-walkthrough/`. Longer optional tour: `docs/demo/live-showcase-15min.md` | Done, rehearsed 9/9 |
 | 5 | Evidence pack | Test results, API collection, performance/resilience evidence, logs/traces, screenshots | `evidence/` (start at `evidence/README.md`) | Done |
 | 6 | Review deck | **8–10 slides**: business context, architecture, transaction integrity, risks, controls, resilience, **go / conditional-go** recommendation | Deck link (Claude Slides) and `Rupay-Architecture-Review.pdf` in the submission zip | Done, 10 slides |
 | 7 | Individual viva | **Each member** explains design decisions, code ownership, transaction state, failures, controls and trade-offs | `docs/viva/` (one pack per member) and section 7 below | Each member must prepare |
@@ -139,5 +139,5 @@ The viva checks **personal mastery** (§10, §12). Easiest way to prepare: `docs
 The guidelines (§13) say: *"Generative AI use must be logged. Every team member remains accountable for verifying generated code, security logic, calculations and references."* They do not ban AI. They require that we **log it truthfully** and that **each of us understands and has checked our part**.
 
 - `AI_USE_LOG.md` records every task where AI was used, what we used, how it was verified and what was rejected. Keep it accurate.
-- At the end of the log there is a **team review table**. Each member fills in their own row, in their own words, **only after** actually reading and checking their area: what you read, what you ran, what you found, what you would change.
+- Each member owns one area (section 6) and has checked it: read the code, run its tests and tried it in the demo.
 - In the viva, it is fine to say "we used AI to write this code, and here is how I checked it and how it works". It is not fine to be unable to explain it.

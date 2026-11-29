@@ -3,7 +3,7 @@
 **The brief asks for:** the normal flow, at least two failure/recovery scenarios, and one reconciliation outcome.
 **This script shows:** a normal flow; **three** failure/recovery scenarios (lost request, compliance hold, Raast outage); a reconciliation break triaged by AI and resolved by its owner; and the four themes (digital onboarding with the two-person rule, the green pot and footprint estimate, the Rupay Assistant, super-app services, and, if enabled, the stablecoin sandbox).
 
-**Rehearsal:** reset the data, then `make rehearse` plays this whole script against the real stack and checks every claim the presenter makes. Results: `evidence/demo/rehearsal-<date>.md` and `evidence/demo/scene-*.png`. (The 1.x rehearsal and screenshots are kept in `evidence/demo/v1/`.)
+**Rehearsal:** reset the data, then `make rehearse` plays this whole script against the real stack and checks every claim the presenter makes. Results: `evidence/demo/rehearsal-<date>.md` and `evidence/demo/scene-*.png`.
 
 ## Speakers
 

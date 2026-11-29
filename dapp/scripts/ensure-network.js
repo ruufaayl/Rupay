@@ -76,33 +76,40 @@ async function main() {
   }
   log(`RupayToken ${tokenAddr}, RupayPayments ${payAddr}`);
 
-  // Transactions are sent back to back (one nonce after another) and awaited together, so seeding takes about
-  // one block instead of one block per step.
-  const nm = new ethers.NonceManager(deployer);
-  const token = new ethers.Contract(tokenAddr, artifact("RupayToken").abi, nm);
-  const pay = new ethers.Contract(payAddr, artifact("RupayPayments").abi, nm);
-  const pending = [];
-  const send = async (label, txp) => { const tx = await txp; log(label, tx.hash); pending.push(tx); };
-
+  // One transaction at a time, each confirmed before the next: public Sepolia endpoints reject a burst of
+  // back-to-back transactions from one account. A failed step is retried once with a fresh nonce.
+  const token = new ethers.Contract(tokenAddr, artifact("RupayToken").abi, deployer);
+  const pay = new ethers.Contract(payAddr, artifact("RupayPayments").abi, deployer);
+  const send = async (label, make) => {
+    for (let attempt = 1; ; attempt++) {
+      let tx = null;
+      try { tx = await make(); log(label, tx.hash); await tx.wait(); return; }
+      catch (e) {
+        if (attempt >= 2 || tx) throw e;            // never resend a transaction that was already accepted
+        log(`${label}: ${e.shortMessage || e.message}; retrying`);
+        await new Promise((r) => setTimeout(r, 6000));
+      }
+    }
+  };
   // ---- seed (each step only if needed)
   const COMPLIANCE = await pay.COMPLIANCE_ROLE();
-  if (!(await pay.hasRole(COMPLIANCE, people.compliance.address))) await send("grant compliance", pay.grantRole(COMPLIANCE, people.compliance.address));
+  if (!(await pay.hasRole(COMPLIANCE, people.compliance.address))) await send("grant compliance", () => pay.grantRole(COMPLIANCE, people.compliance.address));
   for (const p of PEOPLE.filter((x) => x.role === "MERCHANT")) {
     const m = await pay.merchants(people[p.key].address);
-    if (!m.active) await send(`register ${p.name}`, pay.registerMerchant(people[p.key].address, p.name));
+    if (!m.active) await send(`register ${p.name}`, () => pay.registerMerchant(people[p.key].address, p.name));
   }
   for (const p of PEOPLE.filter((x) => x.tokens)) {
     const target = RS(p.tokens);
     const bal = await token.balanceOf(people[p.key].address);
-    if (bal < target / 2n) await send(`mint ${p.name}`, token.mint(people[p.key].address, target - bal));
+    if (bal < target / 2n) await send(`mint ${p.name}`, () => token.mint(people[p.key].address, target - bal));
   }
-  if (await pay.paused()) await send("unpause", pay.unpause());
+  if (await pay.paused()) await send("unpause", () => pay.unpause());
   let spare = (await provider.getBalance(deployer.address)) - RESERVE;
   for (const p of PEOPLE.filter((x) => ["COMPLIANCE", "MERCHANT", "CUSTOMER"].includes(x.role))) {
     const eth = await provider.getBalance(people[p.key].address);
     if (eth >= GAS_MIN) continue;
     if (spare < GAS_TOPUP) { log(`low on Sepolia ETH: ${p.name} gets gas from the relayer on first use`); continue; }
-    await send(`gas for ${p.name}`, nm.sendTransaction({ to: people[p.key].address, value: GAS_TOPUP }));
+    await send(`gas for ${p.name}`, () => deployer.sendTransaction({ to: people[p.key].address, value: GAS_TOPUP }));
     spare -= GAS_TOPUP;
   }
   // Return the test ETH left in the retired demo accounts to the deployer.
@@ -113,11 +120,10 @@ async function main() {
     const bal = await provider.getBalance(w.address);
     const cost = 21000n * maxFee;
     if (maxFee > 0n && bal > cost + ethers.parseEther("0.0002")) {
-      await send(`return ETH from retired account ${i}`, w.sendTransaction({ to: deployer.address, value: bal - cost, gasLimit: 21000n,
+      await send(`return ETH from retired account ${i}`, () => w.sendTransaction({ to: deployer.address, value: bal - cost, gasLimit: 21000n,
         maxFeePerGas: maxFee, maxPriorityFeePerGas: fee.maxPriorityFeePerGas ?? maxFee }));
     }
   }
-  await Promise.all(pending.map((tx) => tx.wait()));
 
   write({
     network: "sepolia", chainId: CHAIN_ID, status: "ready", deployedAt: new Date().toISOString(),
@@ -127,4 +133,9 @@ async function main() {
   log("Ready.");
 }
 
-main().catch((e) => { console.error("[ensure-network] FAILED:", e.shortMessage || e.message); process.exit(1); });
+main().catch((e) => {
+  console.error("[ensure-network] FAILED:", e.shortMessage || e.message);
+  const detail = e?.error?.message || e?.info?.error?.message || e?.info?.responseStatus;
+  if (detail) console.error("[ensure-network] node said:", detail);
+  process.exit(1);
+});

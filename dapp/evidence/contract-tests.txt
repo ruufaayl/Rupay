@@ -1,0 +1,23 @@
+
+
+  RupayToken
+    ✔ D1 is a 2-decimal test token with a once-a-day faucet (562ms)
+    ✔ D2 only the minter can mint
+
+  RupayPayments
+    ✔ D3 normal payment: shop gets amount minus fee, treasury gets the fee, request is Paid
+    ✔ D4 a request can be paid only once (no double charge)
+    ✔ D5 refund is linked to the original payment and returns what the shop received
+    ✔ D6 compliance freeze blocks the payer without moving money, and is reversible
+    ✔ D7 circuit breaker: when paused, nothing can be paid, refunded or sent
+    ✔ D8 unauthorised roles are refused
+    ✔ D9 limits: no zero amounts, nothing above the limit, fee capped at 2%
+    ✔ D10 an expired request cannot be paid; a cancelled one neither
+    ✔ D11 a suspended shop cannot take payments
+    ✔ D12 send money to anyone with a memo, under the same controls
+    ✔ D13 a payment without enough balance reverts and changes nothing
+    ✔ D14 reconciliation: totals rebuilt from events match the balances on chain
+
+
+  14 passing (768ms)
+

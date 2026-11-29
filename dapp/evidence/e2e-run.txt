@@ -1,0 +1,15 @@
+PASS  till created a payment request on chain  (request #1)
+PASS  wallet paid the request (approve + pay)
+PASS  till flipped to PAID from the PaymentSettled event
+PASS  PAID reaches 3 confirmations
+PASS  paying the same request again is not offered (already paid)
+PASS  balance went down by Rs 2,450  (Rs 150,000 -> Rs 147,550)
+PASS  send money with a memo
+PASS  compliance froze an address on chain
+PASS  non-admin pause is refused by the contract
+PASS  frozen customer's payment is refused, nothing moved
+PASS  console reconciliation: all checks MATCHED
+PASS  shop refunded the payment (linked to the request)
+PASS  reconciliation still MATCHED after the refund
+PASS  no page errors
+14/14 checks passed

@@ -1,0 +1,21 @@
+{
+  "name": "rupay-dapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rupay DApp: on-chain merchant payments with Hardhat, Solidity and React (synthetic test token, local chain)",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "coverage": "hardhat coverage",
+    "e2e": "node e2e/dapp_e2e.cjs evidence/screenshots",
+    "frontend": "cd frontend && npm run dev"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "5.0.0",
+    "@openzeppelin/contracts": "5.1.0",
+    "hardhat": "2.29.1",
+    "solc": "0.8.24"
+  }
+}

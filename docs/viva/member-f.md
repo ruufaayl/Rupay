@@ -1,4 +1,4 @@
-# Member F (Ateeq Riaz): operations and bank transfers
+# Member F (Ateeq Riaz, 24i-5539): operations and bank transfers
 
 **Read:**
 - `src/paya/banks.py`: bank list, simulated directory (`lookup`), `initiate_transfer`, `counterparties`

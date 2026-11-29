@@ -14,7 +14,7 @@
 | C | Harris Safi (24i-5652) | Scene 2, Scene 6 |
 | D | Kanz ur Rehman (24i-5544) | Scene 3 |
 | E | Mudaser Waleed (24i-5681) | Scene 4; runs Mission Control throughout |
-| F | Ateeq Riaz | Scene 6b: send money to a bank account |
+| F | Ateeq Riaz (24i-5539) | Scene 6b: send money to a bank account |
 
 ## Before you start (T−15 min)
 

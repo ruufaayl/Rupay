@@ -120,3 +120,27 @@ def test_m8_a_failed_upgrade_leaves_no_stamp_behind(client, monkeypatch):
         assert c.execute(text("SELECT to_regclass('alembic_version')")).scalar() is None   # rolled back entirely
     monkeypatch.undo()
     assert migrate.upgrade()["stamped_legacy_database"] is True
+
+
+def test_m9_a_foreign_table_does_not_block_startup_but_real_drift_does(client):
+    """Another tool's table in the same database (seen in production: `schema_migrations`) is ignored;
+    a change to a table Rupay owns is still refused."""
+    from paya import migrate
+    with owner().begin() as c:
+        c.execute(text("CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"))
+    try:
+        out = migrate.upgrade()                       # would raise SystemExit before the fix
+        assert out["revision"]
+        with owner().connect() as c:
+            assert migrate.drift(c) == []
+        with owner().begin() as c:
+            c.execute(text("ALTER TABLE kyc_checks ADD COLUMN stray_column TEXT"))
+        try:
+            with owner().connect() as c:
+                assert migrate.drift(c) != []         # Rupay's own tables are still checked
+        finally:
+            with owner().begin() as c:
+                c.execute(text("ALTER TABLE kyc_checks DROP COLUMN stray_column"))
+    finally:
+        with owner().begin() as c:
+            c.execute(text("DROP TABLE IF EXISTS schema_migrations"))
